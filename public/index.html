@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SLAP CHAOS</title>
+  <style>
+    body {
+      background: #10111b;
+      color: white;
+      font-family: Arial;
+      text-align: center;
+    }
+    h1 { color: #ffe66d; font-size: 42px; }
+    button, input {
+      padding: 14px;
+      margin: 6px;
+      border-radius: 10px;
+      font-size: 17px;
+    }
+    canvas {
+      width: 100%;
+      max-width: 800px;
+      background: #20283b;
+      border: 2px solid white;
+      touch-action: none;
+    }
+  </style>
+</head>
+<body>
+  <h1>SLAP CHAOS</h1>
+  <p>The chaos starts here!</p>
+  <input id="name" placeholder="Player name">
+  <button onclick="create()">Create Room</button>
+  <input id="code" placeholder="Room code">
+  <button onclick="join()">Join Room</button>
+  <p id="status">Connecting...</p>
+  <canvas id="game" width="800" height="500"></canvas>
+  <p>
+    <button onclick="move(0,-1)">UP</button>
+    <button onclick="move(-1,0)">LEFT</button>
+    <button onclick="slap()">SLAP!</button>
+    <button onclick="move(1,0)">RIGHT</button>
+    <button onclick="move(0,1)">DOWN</button>
+  </p>
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    let players = [], myId;
+
+    socket.on("connect", () => myId = socket.id);
+    socket.on("state", data => {
+      players = data.players;
+      document.getElementById("status").textContent =
+        "Room: " + data.code + " | Players: " + players.length;
+      draw();
+    });
+
+    socket.on("announcement", msg => {
+      document.getElementById("status").textContent = msg;
+    });
+
+    function create() {
+      socket.emit("createRoom", {
+        name: document.getElementById("name").value
+      }, result => {
+        if (!result.ok) alert(result.error);
+      });
+    }
+
+    function join() {
+      socket.emit("joinRoom", {
+        name: document.getElementById("name").value,
+        code: document.getElementById("code").value
+      }, result => {
+        if (!result.ok) alert(result.error);
+      });
+    }
+
+    function move(x,y) {
+      const me = players.find(p => p.id === myId);
+      if (me) socket.emit("move", {
+        x: me.x + x*35,
+        y: me.y + y*35
+      });
+    }
+
+    function slap() { socket.emit("slap"); }
+
+    function draw() {
+      ctx.clearRect(0,0,800,500);
+      players.forEach(p => {
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x,p.y,20,0,Math.PI*2);
+        ctx.fill();
+        ctx.fillStyle = "white";
+        ctx.textAlign = "center";
+        ctx.fillText(p.name,p.x,p.y-28);
+      });
+    }
+  </script>
+</body>
+</html>
